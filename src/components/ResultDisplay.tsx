@@ -78,27 +78,27 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="shadow-sm border-l-4 border-l-blue-500">
+        <Card className="shadow-sm border-l-4 border-l-blue-500 min-h-[100px]">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <Hash className="w-4 h-4 text-muted-foreground" />
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Invoice No</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-lg font-bold truncate">{data.invoiceNumber || 'N/A'}</p>
+            <p className="text-lg font-bold break-all leading-tight">{data.invoiceNumber || 'N/A'}</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm border-l-4 border-l-orange-500">
+        <Card className="shadow-sm border-l-4 border-l-orange-500 min-h-[100px]">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <FileDigit className="w-4 h-4 text-muted-foreground" />
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">PO No</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-lg font-bold truncate">{data.poNumber || 'NONE'}</p>
+            <p className="text-lg font-bold break-all leading-tight">{data.poNumber || 'NONE'}</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm border-l-4 border-l-purple-500">
+        <Card className="shadow-sm border-l-4 border-l-purple-500 min-h-[100px]">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <Calendar className="w-4 h-4 text-muted-foreground" />
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date (Indian/US)</CardTitle>
@@ -115,13 +115,13 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm border-l-4 border-l-primary bg-primary/5">
+        <Card className="shadow-sm border-l-4 border-l-primary bg-primary/5 min-h-[100px]">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <Calculator className="w-4 h-4 text-primary" />
             <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary">Payable</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-xl font-black text-primary">{data.totalAmount || data.netTotal || 'N/A'}</p>
+            <p className="text-xl font-black text-primary break-all leading-tight">{data.totalAmount || data.netTotal || 'N/A'}</p>
           </CardContent>
         </Card>
       </div>
