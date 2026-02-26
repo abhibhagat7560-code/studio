@@ -50,15 +50,15 @@ const aiTextExtractionFlow = ai.defineFlow(
       text: "Extract all readable text from the provided images. Combine text from multiple images in order, preserving line breaks and formatting as much as possible. If an image contains a table, represent it faithfully in text format. Do not add any introductory or concluding remarks, just the extracted text."
     });
 
-    const { output } = await ai.generate({
+    const response = await ai.generate({
       prompt: promptParts,
       model: ai.defaultModel, // Use the default model configured in genkit.ts
     });
 
-    if (!output) {
+    if (!response.text) {
       throw new Error('No text output received from the AI model.');
     }
 
-    return output;
+    return response.text;
   }
 );
