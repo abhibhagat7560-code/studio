@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview A Genkit flow for extracting structured invoice data from images or PDF pages.
@@ -79,15 +80,18 @@ const aiTextExtractionFlow = ai.defineFlow(
       Be very precise with numbers and descriptions. If a field is not found, return null for that field.`
     });
 
-    // Implement a simple retry mechanism for Quota (429) errors
     const maxRetries = 2;
     let lastError: any = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
+        // Use Gemini by default for the first few attempts
+        // Switch to OpenAI GPT-4o on the last attempt if Gemini is exhausted
+        const modelToUse = (attempt === maxRetries) ? 'openai/gpt-4o' : ai.defaultModel;
+
         const response = await ai.generate({
           prompt: promptParts,
-          model: ai.defaultModel,
+          model: modelToUse,
           output: {
             schema: AiTextExtractionOutputSchema,
           }
@@ -103,9 +107,10 @@ const aiTextExtractionFlow = ai.defineFlow(
         const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
         
         if (isQuotaError && attempt < maxRetries) {
-          // Wait for a few seconds before retrying (exponential backoff)
-          const waitTime = 3000 * (attempt + 1);
-          await new Promise(resolve => setTimeout(resolve, waitTime));
+          // If it's the second-to-last attempt, we can try a short wait
+          // If it's the very last attempt, the loop will move to OpenAI automatically
+          const waitTime = (attempt === 0) ? 2000 : 0; 
+          if (waitTime > 0) await new Promise(resolve => setTimeout(resolve, waitTime));
           continue;
         }
         
