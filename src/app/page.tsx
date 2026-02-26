@@ -5,7 +5,7 @@ import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
 import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { Loader2, Sparkles, BrainCircuit, ShieldCheck, FileText, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { Loader2, Sparkles, BrainCircuit, ShieldCheck, ImageIcon, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -83,7 +83,7 @@ export default function Home() {
               <ShieldCheck className="w-4 h-4" />
               SECURE PROCESSING
             </div>
-            {extractedData && (
+            {(previews.length > 0 || extractedData) && (
               <Button variant="outline" size="sm" onClick={handleReset} className="gap-2">
                 <Trash2 className="w-4 h-4" />
                 Clear All
@@ -93,8 +93,8 @@ export default function Home() {
         </header>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Left Column: Upload & Previews */}
-          <div className="lg:col-span-5 space-y-6">
+          {/* Left Column: Upload & Previews (Reduced Width) */}
+          <div className="lg:col-span-4 space-y-6">
             <section className="bg-card rounded-xl border shadow-sm p-6 space-y-6">
               <div className="flex items-center gap-2 mb-2">
                 <ImageIcon className="w-5 h-5 text-accent" />
@@ -109,7 +109,7 @@ export default function Home() {
               {previews.length > 0 && (
                 <div className="space-y-3 pt-4 border-t">
                   <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Document Preview</h3>
-                  <ScrollArea className="h-[400px] rounded-md border bg-muted/20">
+                  <ScrollArea className="h-[450px] rounded-md border bg-muted/20">
                     <div className="p-4 space-y-4">
                       {previews.map((uri, i) => (
                         <div key={i} className="relative group rounded-lg overflow-hidden border shadow-sm bg-white">
@@ -138,8 +138,8 @@ export default function Home() {
             </Alert>
           </div>
 
-          {/* Right Column: Results */}
-          <div className="lg:col-span-7">
+          {/* Right Column: Results (Increased Width) */}
+          <div className="lg:col-span-8">
             {isProcessing ? (
               <Card className="h-full min-h-[600px] flex items-center justify-center border-dashed">
                 <CardContent className="flex flex-col items-center justify-center p-12 space-y-6 text-center">
