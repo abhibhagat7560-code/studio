@@ -3,21 +3,21 @@
 import React, { useState } from 'react';
 import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
-import { aiTextExtraction } from '@/ai/flows/ai-text-extraction';
+import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { Loader2, Sparkles, BrainCircuit, ShieldCheck } from 'lucide-react';
+import { Loader2, Sparkles, BrainCircuit, ShieldCheck, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
-  const [extractedText, setExtractedText] = useState<string | null>(null);
+  const [extractedData, setExtractedData] = useState<AiTextExtractionOutput | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const { toast } = useToast();
 
   const handleFilesSelected = async (files: File[]) => {
     setIsProcessing(true);
-    setExtractedText(null);
+    setExtractedData(null);
     setStatusMessage('Starting processing...');
 
     try {
@@ -35,13 +35,13 @@ export default function Home() {
         }
       }
 
-      setStatusMessage('Extracting text with Gemini AI...');
+      setStatusMessage('Extracting Invoice Data with Gemini AI...');
       const result = await aiTextExtraction(allImageUris);
       
-      setExtractedText(result);
+      setExtractedData(result);
       toast({
         title: "Success",
-        description: "Text extracted successfully from all files.",
+        description: "Invoice data extracted successfully.",
       });
     } catch (error: any) {
       console.error(error);
@@ -57,28 +57,28 @@ export default function Home() {
   };
 
   return (
-    <main className="max-w-4xl mx-auto px-6 py-12 md:py-20">
+    <main className="max-w-5xl mx-auto px-6 py-12 md:py-20">
       <div className="space-y-12">
         {/* Header section */}
         <header className="text-center space-y-6">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent rounded-full text-sm font-bold tracking-tight mb-4 animate-in zoom-in-50 duration-500">
-            <Sparkles className="w-4 h-4" />
-            AI-POWERED EXTRACTION
+            <FileText className="w-4 h-4" />
+            SMART INVOICE OCR
           </div>
           <h1 className="text-4xl md:text-6xl font-black font-headline tracking-tight text-primary">
-            Vishwajeet <span className="text-accent">AI Studio</span>
+            Vishwajeet <span className="text-accent">Invoice AI</span>
           </h1>
           <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto font-medium">
-            Transform your scanned documents and images into editable text in seconds with high-fidelity Google Gemini 1.5 Pro AI.
+            Extract structured data from invoices and receipts using Gemini 1.5 Pro. No templates required.
           </p>
         </header>
 
-        {/* Feature Cards for Desktop */}
+        {/* Feature Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
           {[
-            { icon: BrainCircuit, title: "Gemini 1.5 Pro", desc: "Advanced LLM for superior accuracy" },
-            { icon: Sparkles, title: "Fidelity", desc: "Preserves tables and structure" },
-            { icon: ShieldCheck, title: "Privacy", desc: "Secure browser-side processing" }
+            { icon: BrainCircuit, title: "Structured Data", desc: "Extracts fields, tables, and totals" },
+            { icon: Sparkles, title: "Universal", desc: "Works with any invoice format" },
+            { icon: ShieldCheck, title: "Secure", desc: "Encrypted processing & privacy" }
           ].map((feature, i) => (
             <div key={i} className="flex items-start gap-4 p-4 rounded-xl border bg-card/50 shadow-sm transition-all hover:shadow-md hover:border-accent/20">
               <div className="p-2 rounded-lg bg-secondary">
@@ -94,7 +94,7 @@ export default function Home() {
 
         {/* Main interactive area */}
         <div className="space-y-10 pt-4">
-          {!extractedText && (
+          {!extractedData && (
             <section className="animate-in fade-in duration-1000">
               <FileUploader 
                 onFilesSelected={handleFilesSelected} 
@@ -112,22 +112,22 @@ export default function Home() {
                 </div>
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-bold">Processing your files...</h3>
+                <h3 className="text-xl font-bold">Analyzing Documents...</h3>
                 <p className="text-muted-foreground font-medium">{statusMessage}</p>
               </div>
             </div>
           )}
 
-          {extractedText && (
-            <section className="space-y-8">
-              <ResultDisplay text={extractedText} />
+          {extractedData && (
+            <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+              <ResultDisplay data={extractedData} />
               <div className="flex justify-center pt-8 border-t">
                 <button 
-                  onClick={() => setExtractedText(null)}
+                  onClick={() => setExtractedData(null)}
                   className="text-primary font-bold hover:underline underline-offset-4 flex items-center gap-2"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Process more documents
+                  Process another invoice
                 </button>
               </div>
             </section>
@@ -137,15 +137,15 @@ export default function Home() {
         {/* Help/Instruction Alert */}
         <Alert className="bg-primary/5 border-primary/20">
           <BrainCircuit className="h-4 w-4 text-primary" />
-          <AlertTitle className="font-bold text-primary">Intelligent OCR</AlertTitle>
+          <AlertTitle className="font-bold text-primary">Invoice Intelligence</AlertTitle>
           <AlertDescription>
-            Gemini AI doesn't just read text; it understands context. It handles messy handwriting, low-quality scans, and complex table layouts better than traditional OCR tools.
+            Gemini AI automatically detects PO numbers, line items, and various tax formats like CGST/SGST from your uploaded files.
           </AlertDescription>
         </Alert>
 
         {/* Footer */}
         <footer className="pt-12 text-center text-sm text-muted-foreground border-t">
-          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Efficiency and precision in content processing.</p>
+          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Built with Google Gemini Pro.</p>
         </footer>
       </div>
     </main>

@@ -1,8 +1,8 @@
 'use server';
 /**
- * @fileOverview A Genkit flow for extracting text from images or PDF pages.
+ * @fileOverview A Genkit flow for extracting structured invoice data from images or PDF pages.
  *
- * - aiTextExtraction - A function that handles the text extraction process from image data URIs.
+ * - aiTextExtraction - A function that handles the invoice data extraction process.
  * - AiTextExtractionInput - The input type for the aiTextExtraction function.
  * - AiTextExtractionOutput - The return type for the aiTextExtraction function.
  */
@@ -16,7 +16,24 @@ const AiTextExtractionInputSchema = z.array(
 );
 export type AiTextExtractionInput = z.infer<typeof AiTextExtractionInputSchema>;
 
-const AiTextExtractionOutputSchema = z.string().describe("All extracted text content from the provided images.");
+const InvoiceItemSchema = z.object({
+  description: z.string().describe("Description of the item, part, or service."),
+  quantity: z.string().describe("The quantity or QTY for this line item."),
+  amount: z.string().describe("The amount for this item.")
+});
+
+const AiTextExtractionOutputSchema = z.object({
+  invoiceNumber: z.string().optional().describe("The Invoice No found on the document."),
+  invoiceDate: z.string().optional().describe("The Invoice Date (provide in standard format if possible, e.g., DD/MM/YYYY or MM/DD/YYYY)."),
+  poNumber: z.string().optional().describe("The Purchase Order (PO) Number."),
+  items: z.array(InvoiceItemSchema).optional().describe("A list of all parts or items in the invoice, capturing their description, quantity, and amount."),
+  subTotal: z.string().optional().describe("The Sub Total amount."),
+  cgst: z.string().optional().describe("CGST amount if applicable."),
+  sgst: z.string().optional().describe("SGST amount if applicable."),
+  igst: z.string().optional().describe("IGST amount if applicable."),
+  totalAmount: z.string().optional().describe("The Grand Total or Total amount."),
+  netTotal: z.string().optional().describe("The Net Total or final Grand Total.")
+});
 export type AiTextExtractionOutput = z.infer<typeof AiTextExtractionOutputSchema>;
 
 export async function aiTextExtraction(input: AiTextExtractionInput): Promise<AiTextExtractionOutput> {
@@ -31,7 +48,7 @@ const aiTextExtractionFlow = ai.defineFlow(
   },
   async (imageUris) => {
     if (!imageUris || imageUris.length === 0) {
-      return "";
+      return {};
     }
 
     const promptParts: Part[] = [];
@@ -47,18 +64,31 @@ const aiTextExtractionFlow = ai.defineFlow(
 
     // Add the instruction text part
     promptParts.push({
-      text: "Extract all readable text from the provided images. Combine text from multiple images in order, preserving line breaks and formatting as much as possible. If an image contains a table, represent it faithfully in text format. Do not add any introductory or concluding remarks, just the extracted text."
+      text: `You are an expert invoice processing assistant. Analyze the provided images and extract the following invoice data into a structured JSON format:
+      1. Invoice Number (Invoice No)
+      2. Invoice Date (Normalize to a readable string, identifying if it follows Indian or US format if ambiguous)
+      3. PO Number (PO No)
+      4. Items/Parts table: Extract every row containing Description, Quantity (or QTY), and Amount.
+      5. Sub Total
+      6. Taxes: CGST, SGST, IGST (if present)
+      7. Grand Total / Total
+      8. Net Total
+
+      Be very precise with numbers and descriptions. If a field is not found, return null for that field.`
     });
 
     const response = await ai.generate({
       prompt: promptParts,
-      model: ai.defaultModel, // Use the default model configured in genkit.ts
+      model: ai.defaultModel,
+      output: {
+        schema: AiTextExtractionOutputSchema,
+      }
     });
 
-    if (!response.text) {
-      throw new Error('No text output received from the AI model.');
+    if (!response.output) {
+      throw new Error('No data extracted from the AI model.');
     }
 
-    return response.text;
+    return response.output;
   }
 );
