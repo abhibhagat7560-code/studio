@@ -44,6 +44,10 @@ export async function aiTextExtraction(input: AiTextExtractionInput): Promise<Ai
     return await aiTextExtractionFlow(input);
   } catch (error: any) {
     console.error("Critical Flow Error:", error);
+    // Specifically handle the case where all AI providers fail due to quota
+    if (error.message?.includes("AI service limits exceeded")) {
+      throw new Error("Both Gemini and OpenAI are currently at their usage limits. Please try again in 1-2 minutes.");
+    }
     throw new Error(error.message || "AI Extraction failed due to a server error.");
   }
 }
@@ -86,14 +90,15 @@ const aiTextExtractionFlow = ai.defineFlow(
       Be very precise with numbers and descriptions. If a field is not found, return null for that field.`
     });
 
-    const maxRetries = 2;
+    const maxRetries = 3; // Increased retries
     let lastError: any = null;
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
+        // Attempt Strategy:
         // Attempt 0 & 1: Use Gemini (ai.defaultModel)
-        // Attempt 2: Switch to OpenAI GPT-4o if Gemini fails
-        const modelToUse = (attempt === maxRetries) ? 'openai/gpt-4o' : ai.defaultModel;
+        // Attempt 2 & 3: Switch to OpenAI GPT-4o if Gemini fails
+        const modelToUse = (attempt >= 2) ? 'openai/gpt-4o' : ai.defaultModel;
 
         const response = await ai.generate({
           prompt: promptParts,
@@ -111,10 +116,15 @@ const aiTextExtractionFlow = ai.defineFlow(
       } catch (error: any) {
         lastError = error;
         const errorMessage = (error.message || "").toLowerCase();
-        const isQuotaError = errorMessage.includes('429') || errorMessage.includes('resource_exhausted') || errorMessage.includes('quota');
+        const isQuotaError = errorMessage.includes('429') || 
+                            errorMessage.includes('resource_exhausted') || 
+                            errorMessage.includes('quota') ||
+                            errorMessage.includes('limit_reached');
         
         if (isQuotaError && attempt < maxRetries) {
-          const waitTime = (attempt === 0) ? 2000 : 4000; 
+          // Exponential backoff: 2s, 4s, 8s
+          const waitTime = Math.pow(2, attempt + 1) * 1000;
+          console.warn(`Quota error on attempt ${attempt}. Retrying in ${waitTime}ms...`);
           await new Promise(resolve => setTimeout(resolve, waitTime));
           continue;
         }
