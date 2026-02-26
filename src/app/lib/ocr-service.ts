@@ -4,6 +4,7 @@ import { type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 
 /**
  * Free OCR Service using Tesseract.js (no API key required)
+ * Performs local text extraction and structural parsing.
  */
 export async function performLocalOCR(imageUris: string[]): Promise<AiTextExtractionOutput> {
   const worker = await createWorker('eng');
@@ -22,54 +23,76 @@ export async function performLocalOCR(imageUris: string[]): Promise<AiTextExtrac
 }
 
 function parseInvoiceText(text: string): AiTextExtractionOutput {
-  const lines = text.split('\n');
+  // Clean text: remove multiple spaces, normalize common OCR errors
+  const cleanText = text.replace(/[|]/g, ' ').replace(/\s+/g, ' ');
+  const lines = text.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+  
   const result: AiTextExtractionOutput = {
     items: []
   };
 
-  // Helper to find value after a label
-  const findValue = (regex: RegExp) => {
-    const match = text.match(regex);
-    return match ? match[1].trim() : undefined;
+  // Helper to find value after a label using more flexible regex
+  const findValue = (keywords: string[]) => {
+    for (const kw of keywords) {
+      const regex = new RegExp(`${kw}\\s*[:.\\-]?\\s*([A-Z0-9\\-\\/]+)`, 'i');
+      const match = cleanText.match(regex);
+      if (match && match[1]) return match[1].trim();
+    }
+    return undefined;
   };
 
-  // 1. Invoice Number
-  result.invoiceNumber = findValue(/(?:Invoice\s*(?:No|Number|#)|Inv\s*#)\s*[:.\-]?\s*([A-Z0-9\-\/]+)/i);
+  // 1. Invoice Number - Check common variations
+  result.invoiceNumber = findValue(['Invoice No', 'Invoice Number', 'Inv #', 'Invoice#', 'Bill No']);
 
   // 2. PO Number
-  result.poNumber = findValue(/(?:PO\s*(?:No|Number|#)|Purchase\s*Order)\s*[:.\-]?\s*([A-Z0-9\-\/]+)/i);
+  result.poNumber = findValue(['PO No', 'PO Number', 'Purchase Order', 'P.O.#']);
 
-  // 3. Date (Generic Pattern)
-  const dateMatch = text.match(/(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})/);
+  // 3. Date (Generic Pattern for DD/MM/YYYY or MM/DD/YYYY)
+  const dateMatch = text.match(/(\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4})/);
   if (dateMatch) {
     const rawDate = dateMatch[1];
-    // Simple heuristic for Indian/US
+    // We display both formats as requested in the UI
     result.invoiceDateIndian = rawDate;
     result.invoiceDateUS = rawDate;
   }
 
   // 4. Amounts (Tax & Totals)
-  result.subTotal = findValue(/(?:Sub\s*Total|Subtotal)\s*[:.\-]?\s*([0-9,.]+)/i);
-  result.cgst = findValue(/CGST\s*[:.\-]?\s*([0-9,.]+)/i);
-  result.sgst = findValue(/SGST\s*[:.\-]?\s*([0-9,.]+)/i);
-  result.igst = findValue(/IGST\s*[:.\-]?\s*([0-9,.]+)/i);
-  result.totalAmount = findValue(/(?:Total|Grand\s*Total|Net\s*Amount|Payable)\s*[:.\-]?\s*([0-9,.]+)/i);
+  const findAmount = (keywords: string[]) => {
+    for (const kw of keywords) {
+      const regex = new RegExp(`${kw}\\s*[:.\\-]?\\s*([0-9,.]+)`, 'i');
+      const match = cleanText.match(regex);
+      if (match && match[1]) return match[1].trim();
+    }
+    return undefined;
+  };
+
+  result.subTotal = findAmount(['Sub Total', 'Subtotal', 'Taxable Value', 'Total Before Tax']);
+  result.cgst = findAmount(['CGST', 'Central GST']);
+  result.sgst = findAmount(['SGST', 'State GST']);
+  result.igst = findAmount(['IGST', 'Integrated GST']);
+  result.totalAmount = findAmount(['Total', 'Grand Total', 'Net Amount', 'Payable', 'Amount Payable']);
   result.netTotal = result.totalAmount;
 
-  // 5. Line Items (Best effort regex for rows with descriptions and numbers)
-  // Look for lines that look like: "Item Description   10   500.00"
+  // 5. Line Items Extraction
+  // Logic: Look for lines that contain a description and at least one clear numeric amount at the end
   lines.forEach(line => {
-    const parts = line.trim().split(/\s{2,}/);
-    if (parts.length >= 2) {
-      const lastPart = parts[parts.length - 1];
-      const secondLastPart = parts[parts.length - 2];
-      
-      // If the last part is a number (price)
-      if (/^[0-9,.]+$/.test(lastPart.replace(/[^0-9.]/g, ''))) {
+    // Basic table row detection: Description + Space + Number
+    // Regex matches: Text... (Optional Qty) ... (Price/Amount)
+    const rowMatch = line.match(/(.+?)\s+(\d+)\s+([0-9,.]+)$/);
+    if (rowMatch) {
+      result.items?.push({
+        description: rowMatch[1].trim(),
+        quantity: rowMatch[2],
+        amount: rowMatch[3]
+      });
+    } else {
+      // Fallback for rows without explicit quantity
+      const simpleMatch = line.match(/(.+?)\s+([0-9,.]+)$/);
+      if (simpleMatch && !['total', 'tax', 'gst', 'subtotal', 'date'].some(kw => simpleMatch[1].toLowerCase().includes(kw))) {
         result.items?.push({
-          description: parts[0],
-          quantity: /^[0-9]+$/.test(secondLastPart) ? secondLastPart : "1",
-          amount: lastPart
+          description: simpleMatch[1].trim(),
+          quantity: "1",
+          amount: simpleMatch[2]
         });
       }
     }
