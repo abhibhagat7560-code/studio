@@ -1,11 +1,13 @@
+
 "use client";
 
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
-import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
+import { type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { Loader2, Sparkles, BrainCircuit, ShieldCheck, ImageIcon, Trash2, FileSpreadsheet } from 'lucide-react';
+import { performLocalOCR } from '@/app/lib/ocr-service';
+import { Loader2, Sparkles, BrainCircuit, ShieldCheck, ImageIcon, Trash2, FileSpreadsheet, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -49,23 +51,20 @@ export default function Home() {
     });
 
     try {
-      // Process spreadsheets first if any
       if (spreadsheetFiles.length > 0) {
         setStatusMessage('Reading spreadsheet...');
         const file = spreadsheetFiles[0];
         const data = await file.arrayBuffer();
         const workbook = XLSX.read(data);
         const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        // raw: false ensures we get the formatted strings (like dates) as they appear in Excel
         const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
         setSheetData(jsonData);
         setSheetFileName(file.name);
         toast({ title: "Sheet Uploaded", description: `Loaded ${file.name}` });
       }
 
-      // Process images/PDFs
       if (imageFiles.length > 0) {
-        setStatusMessage('Starting processing...');
+        setStatusMessage('Starting free OCR engine...');
         const allImageUris: string[] = [];
 
         for (const file of imageFiles) {
@@ -81,24 +80,22 @@ export default function Home() {
         }
 
         setPreviews(allImageUris);
-        setStatusMessage('Extracting Invoice Data with Gemini AI...');
-        const result = await aiTextExtraction(allImageUris);
+        setStatusMessage('Performing Local OCR (No API needed)...');
+        // Switched from Gemini AI to Local Tesseract OCR
+        const result = await performLocalOCR(allImageUris);
         setExtractedData(result);
         
         toast({
-          title: "Success",
-          description: "Invoice data extracted successfully.",
+          title: "OCR Complete",
+          description: "Text extracted locally in your browser.",
         });
       }
     } catch (error: any) {
       console.error(error);
-      const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
       toast({
         variant: "destructive",
-        title: isQuotaError ? "API Quota Exceeded" : "Processing Failed",
-        description: isQuotaError 
-          ? "The AI service is busy. Please wait a minute and try again." 
-          : (error.message || "An unexpected error occurred."),
+        title: "OCR Failed",
+        description: error.message || "An unexpected error occurred during processing.",
       });
     } finally {
       setIsProcessing(false);
@@ -106,25 +103,22 @@ export default function Home() {
     }
   };
 
-  // Search in sheet data whenever extractedData or sheetData changes
   useEffect(() => {
     if (extractedData?.invoiceNumber && sheetData.length > 0) {
       const invNum = extractedData.invoiceNumber.trim().toLowerCase();
       const matches: SheetMatch[] = [];
 
       sheetData.forEach((row: any[]) => {
-        // Column D is index 3. We check if the row has data and look at Column D.
         if (Array.isArray(row) && row.length > 3) {
           const cellD = row[3]?.toString().trim().toLowerCase();
           if (cellD && (cellD === invNum || cellD.includes(invNum) || invNum.includes(cellD))) {
             matches.push({
-              receiptNumber: row[2]?.toString() || 'N/A', // Column C is index 2
-              date: row[4]?.toString() || 'N/A'          // Column E is index 4
+              receiptNumber: row[2]?.toString() || 'N/A',
+              date: row[4]?.toString() || 'N/A'
             });
           }
         }
       });
-
       setSheetMatches(matches);
     } else {
       setSheetMatches([]);
@@ -146,16 +140,17 @@ export default function Home() {
         <header className="flex flex-col md:flex-row items-center justify-between gap-4 border-b pb-6">
           <div className="text-left space-y-1">
             <h1 className="text-3xl md:text-4xl font-black font-headline tracking-tight text-primary">
-              Vishwajeet <span className="text-accent">Invoice AI</span>
+              Vishwajeet <span className="text-accent">Free OCR</span>
             </h1>
-            <p className="text-muted-foreground font-medium">
-              Advanced Document Intelligence powered by Gemini 1.5 Pro
+            <p className="text-muted-foreground font-medium flex items-center gap-2">
+              <Zap className="w-4 h-4 text-amber-500" />
+              100% Free Client-Side Processing (No API Limits)
             </p>
           </div>
           <div className="flex gap-4">
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-secondary rounded-lg text-xs font-bold text-primary">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-green-500/10 rounded-lg text-xs font-bold text-green-600">
               <ShieldCheck className="w-4 h-4" />
-              SECURE PROCESSING
+              OFFLINE-READY
             </div>
             {(previews.length > 0 || extractedData || sheetFileName) && (
               <Button variant="outline" size="sm" onClick={handleReset} className="gap-2">
@@ -229,8 +224,9 @@ export default function Home() {
                     <Loader2 className="w-16 h-16 text-accent animate-spin" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-xl font-bold">Processing...</h3>
+                    <h3 className="text-xl font-bold">Scanning Locally...</h3>
                     <p className="text-muted-foreground font-medium animate-pulse">{statusMessage}</p>
+                    <p className="text-[10px] text-muted-foreground mt-2">No internet/API used for text extraction</p>
                   </div>
                 </CardContent>
               </Card>
@@ -245,9 +241,9 @@ export default function Home() {
                     <Sparkles className="w-10 h-10 text-primary/40" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold">Ready for Intelligent Analysis</h3>
+                    <h3 className="text-lg font-bold">Ready for Free Local OCR</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                      Upload documents or reference sheets on the left to begin.
+                      Upload documents to extract text without hitting API limits.
                     </p>
                   </div>
                 </CardContent>
@@ -257,7 +253,7 @@ export default function Home() {
         </div>
         
         <footer className="pt-8 text-center text-xs text-muted-foreground border-t">
-          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Powered by Google Gemini 1.5 Pro.</p>
+          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Powered by Tesseract.js Open Source OCR.</p>
         </footer>
       </div>
     </main>
