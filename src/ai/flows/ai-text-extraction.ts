@@ -39,7 +39,13 @@ const AiTextExtractionOutputSchema = z.object({
 export type AiTextExtractionOutput = z.infer<typeof AiTextExtractionOutputSchema>;
 
 export async function aiTextExtraction(input: AiTextExtractionInput): Promise<AiTextExtractionOutput> {
-  return aiTextExtractionFlow(input);
+  // Ensure we wrap the flow call to capture errors better in production
+  try {
+    return await aiTextExtractionFlow(input);
+  } catch (error: any) {
+    console.error("Critical Flow Error:", error);
+    throw new Error(error.message || "AI Extraction failed due to a server error.");
+  }
 }
 
 const aiTextExtractionFlow = ai.defineFlow(
@@ -104,19 +110,17 @@ const aiTextExtractionFlow = ai.defineFlow(
         return response.output;
       } catch (error: any) {
         lastError = error;
-        const errorMessage = error.message || "";
-        const isQuotaError = errorMessage.includes('429') || errorMessage.includes('RESOURCE_EXHAUSTED');
+        const errorMessage = (error.message || "").toLowerCase();
+        const isQuotaError = errorMessage.includes('429') || errorMessage.includes('resource_exhausted') || errorMessage.includes('quota');
         
         if (isQuotaError && attempt < maxRetries) {
-          // Wait slightly longer on the second attempt to let Gemini cooldown
-          const waitTime = (attempt === 0) ? 2000 : 3000; 
+          const waitTime = (attempt === 0) ? 2000 : 4000; 
           await new Promise(resolve => setTimeout(resolve, waitTime));
           continue;
         }
         
-        // If we reach here, either it's not a quota error or we've run out of retries
         if (isQuotaError && attempt === maxRetries) {
-          throw new Error("Both Gemini and OpenAI quota limits have been reached. Please check your API billing or wait a few minutes.");
+          throw new Error("AI service limits exceeded. Please wait a minute before trying again.");
         }
         
         throw error;
