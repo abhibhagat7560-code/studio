@@ -79,18 +79,40 @@ const aiTextExtractionFlow = ai.defineFlow(
       Be very precise with numbers and descriptions. If a field is not found, return null for that field.`
     });
 
-    const response = await ai.generate({
-      prompt: promptParts,
-      model: ai.defaultModel,
-      output: {
-        schema: AiTextExtractionOutputSchema,
-      }
-    });
+    // Implement a simple retry mechanism for Quota (429) errors
+    const maxRetries = 2;
+    let lastError: any = null;
 
-    if (!response.output) {
-      throw new Error('No data extracted from the AI model.');
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const response = await ai.generate({
+          prompt: promptParts,
+          model: ai.defaultModel,
+          output: {
+            schema: AiTextExtractionOutputSchema,
+          }
+        });
+
+        if (!response.output) {
+          throw new Error('No data extracted from the AI model.');
+        }
+
+        return response.output;
+      } catch (error: any) {
+        lastError = error;
+        const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
+        
+        if (isQuotaError && attempt < maxRetries) {
+          // Wait for a few seconds before retrying (exponential backoff)
+          const waitTime = 3000 * (attempt + 1);
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+          continue;
+        }
+        
+        throw error;
+      }
     }
 
-    return response.output;
+    throw lastError || new Error('Failed to process invoice after multiple attempts.');
   }
 );
