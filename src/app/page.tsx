@@ -1,4 +1,3 @@
-
 "use client";
 
 import React, { useState, useEffect } from 'react';
@@ -93,10 +92,13 @@ export default function Home() {
       }
     } catch (error: any) {
       console.error(error);
+      const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
       toast({
         variant: "destructive",
-        title: "Processing Failed",
-        description: error.message || "An unexpected error occurred during processing.",
+        title: isQuotaError ? "API Quota Exceeded" : "Processing Failed",
+        description: isQuotaError 
+          ? "The AI service is busy. Please wait a minute and try again." 
+          : (error.message || "An unexpected error occurred."),
       });
     } finally {
       setIsProcessing(false);
