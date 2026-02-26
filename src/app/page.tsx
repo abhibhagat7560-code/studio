@@ -5,24 +5,26 @@ import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
 import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { Loader2, Sparkles, BrainCircuit, ShieldCheck, FileText } from 'lucide-react';
+import { Loader2, Sparkles, BrainCircuit, ShieldCheck, FileText, Image as ImageIcon, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
+import { Card, CardContent } from '@/components/ui/card';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Button } from '@/components/ui/button';
 
 export default function Home() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [extractedData, setExtractedData] = useState<AiTextExtractionOutput | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
+  const [previews, setPreviews] = useState<string[]>([]);
   const { toast } = useToast();
 
   const handleFilesSelected = async (files: File[]) => {
     setIsProcessing(true);
-    setExtractedData(null);
     setStatusMessage('Starting processing...');
+    const allImageUris: string[] = [];
 
     try {
-      const allImageUris: string[] = [];
-
       for (const file of files) {
         if (file.type === 'application/pdf') {
           setStatusMessage(`Converting PDF: ${file.name}...`);
@@ -35,6 +37,7 @@ export default function Home() {
         }
       }
 
+      setPreviews(allImageUris);
       setStatusMessage('Extracting Invoice Data with Gemini AI...');
       const result = await aiTextExtraction(allImageUris);
       
@@ -56,96 +59,124 @@ export default function Home() {
     }
   };
 
+  const handleReset = () => {
+    setExtractedData(null);
+    setPreviews([]);
+    setStatusMessage('');
+  };
+
   return (
-    <main className="max-w-5xl mx-auto px-6 py-12 md:py-20">
-      <div className="space-y-12">
+    <main className="max-w-[1600px] mx-auto px-6 py-8 md:py-12">
+      <div className="space-y-8">
         {/* Header section */}
-        <header className="text-center space-y-6">
-          <div className="inline-flex items-center gap-2 px-4 py-2 bg-accent/10 text-accent rounded-full text-sm font-bold tracking-tight mb-4 animate-in zoom-in-50 duration-500">
-            <FileText className="w-4 h-4" />
-            SMART INVOICE OCR
+        <header className="flex flex-col md:flex-row items-center justify-between gap-4 border-b pb-6">
+          <div className="text-left space-y-1">
+            <h1 className="text-3xl md:text-4xl font-black font-headline tracking-tight text-primary">
+              Vishwajeet <span className="text-accent">Invoice AI</span>
+            </h1>
+            <p className="text-muted-foreground font-medium">
+              Advanced Document Intelligence powered by Gemini 1.5 Pro
+            </p>
           </div>
-          <h1 className="text-4xl md:text-6xl font-black font-headline tracking-tight text-primary">
-            Vishwajeet <span className="text-accent">Invoice AI</span>
-          </h1>
-          <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto font-medium">
-            Extract structured data from invoices and receipts using Gemini 1.5 Pro. No templates required.
-          </p>
+          <div className="flex gap-4">
+            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-secondary rounded-lg text-xs font-bold text-primary">
+              <ShieldCheck className="w-4 h-4" />
+              SECURE PROCESSING
+            </div>
+            {extractedData && (
+              <Button variant="outline" size="sm" onClick={handleReset} className="gap-2">
+                <Trash2 className="w-4 h-4" />
+                Clear All
+              </Button>
+            )}
+          </div>
         </header>
 
-        {/* Feature Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4">
-          {[
-            { icon: BrainCircuit, title: "Structured Data", desc: "Extracts fields, tables, and totals" },
-            { icon: Sparkles, title: "Universal", desc: "Works with any invoice format" },
-            { icon: ShieldCheck, title: "Secure", desc: "Encrypted processing & privacy" }
-          ].map((feature, i) => (
-            <div key={i} className="flex items-start gap-4 p-4 rounded-xl border bg-card/50 shadow-sm transition-all hover:shadow-md hover:border-accent/20">
-              <div className="p-2 rounded-lg bg-secondary">
-                <feature.icon className="w-5 h-5 text-primary" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Left Column: Upload & Previews */}
+          <div className="lg:col-span-5 space-y-6">
+            <section className="bg-card rounded-xl border shadow-sm p-6 space-y-6">
+              <div className="flex items-center gap-2 mb-2">
+                <ImageIcon className="w-5 h-5 text-accent" />
+                <h2 className="text-lg font-bold">Document Upload</h2>
               </div>
-              <div>
-                <h4 className="font-bold text-sm">{feature.title}</h4>
-                <p className="text-xs text-muted-foreground">{feature.desc}</p>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Main interactive area */}
-        <div className="space-y-10 pt-4">
-          {!extractedData && (
-            <section className="animate-in fade-in duration-1000">
+              
               <FileUploader 
                 onFilesSelected={handleFilesSelected} 
                 isProcessing={isProcessing} 
               />
-            </section>
-          )}
 
-          {isProcessing && (
-            <div className="flex flex-col items-center justify-center p-12 space-y-6 text-center animate-pulse">
-              <div className="relative">
-                <Loader2 className="w-16 h-16 text-accent animate-spin" />
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <div className="w-8 h-8 bg-background rounded-full border shadow-sm"></div>
+              {previews.length > 0 && (
+                <div className="space-y-3 pt-4 border-t">
+                  <h3 className="text-sm font-bold text-muted-foreground uppercase tracking-wider">Document Preview</h3>
+                  <ScrollArea className="h-[400px] rounded-md border bg-muted/20">
+                    <div className="p-4 space-y-4">
+                      {previews.map((uri, i) => (
+                        <div key={i} className="relative group rounded-lg overflow-hidden border shadow-sm bg-white">
+                          <img 
+                            src={uri} 
+                            alt={`Page ${i + 1}`} 
+                            className="w-full h-auto object-contain"
+                          />
+                          <div className="absolute top-2 left-2 px-2 py-1 bg-black/60 text-white text-[10px] rounded font-bold">
+                            PAGE {i + 1}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
                 </div>
-              </div>
-              <div className="space-y-2">
-                <h3 className="text-xl font-bold">Analyzing Documents...</h3>
-                <p className="text-muted-foreground font-medium">{statusMessage}</p>
-              </div>
-            </div>
-          )}
-
-          {extractedData && (
-            <section className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-              <ResultDisplay data={extractedData} />
-              <div className="flex justify-center pt-8 border-t">
-                <button 
-                  onClick={() => setExtractedData(null)}
-                  className="text-primary font-bold hover:underline underline-offset-4 flex items-center gap-2"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  Process another invoice
-                </button>
-              </div>
+              )}
             </section>
-          )}
+
+            <Alert className="bg-primary/5 border-primary/20">
+              <BrainCircuit className="h-4 w-4 text-primary" />
+              <AlertTitle className="font-bold text-primary">AI Logic</AlertTitle>
+              <AlertDescription className="text-xs">
+                Multiple pages are analyzed together. Tables and tax breakdowns are merged into a single structured output.
+              </AlertDescription>
+            </Alert>
+          </div>
+
+          {/* Right Column: Results */}
+          <div className="lg:col-span-7">
+            {isProcessing ? (
+              <Card className="h-full min-h-[600px] flex items-center justify-center border-dashed">
+                <CardContent className="flex flex-col items-center justify-center p-12 space-y-6 text-center">
+                  <div className="relative">
+                    <Loader2 className="w-16 h-16 text-accent animate-spin" />
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-xl font-bold">Analyzing Documents...</h3>
+                    <p className="text-muted-foreground font-medium animate-pulse">{statusMessage}</p>
+                  </div>
+                </CardContent>
+              </Card>
+            ) : extractedData ? (
+              <section className="animate-in fade-in slide-in-from-right-4 duration-700">
+                <ResultDisplay data={extractedData} />
+              </section>
+            ) : (
+              <Card className="h-full min-h-[600px] flex items-center justify-center border-dashed bg-muted/10">
+                <CardContent className="text-center space-y-4 p-12">
+                  <div className="bg-secondary p-6 rounded-full w-20 h-20 mx-auto flex items-center justify-center">
+                    <Sparkles className="w-10 h-10 text-primary/40" />
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="text-lg font-bold">Waiting for Extraction</h3>
+                    <p className="text-sm text-muted-foreground max-w-xs mx-auto">
+                      Upload an invoice on the left to see the AI magic happen here.
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </div>
         
-        {/* Help/Instruction Alert */}
-        <Alert className="bg-primary/5 border-primary/20">
-          <BrainCircuit className="h-4 w-4 text-primary" />
-          <AlertTitle className="font-bold text-primary">Invoice Intelligence</AlertTitle>
-          <AlertDescription>
-            Gemini AI automatically detects PO numbers, line items, and various tax formats like CGST/SGST from your uploaded files.
-          </AlertDescription>
-        </Alert>
-
         {/* Footer */}
-        <footer className="pt-12 text-center text-sm text-muted-foreground border-t">
-          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Built with Google Gemini Pro.</p>
+        <footer className="pt-8 text-center text-xs text-muted-foreground border-t">
+          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Processing via Google Gemini 1.5 Pro multimodal LLM.</p>
         </footer>
       </div>
     </main>

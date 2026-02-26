@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Copy, Check, FileText, Download, Hash, Calendar, ShoppingCart, Calculator } from 'lucide-react';
+import { Copy, Check, FileText, Download, Hash, Calendar, ShoppingCart, Calculator, ArrowUpRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Separator } from '@/components/ui/separator';
 import { type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 
 interface ResultDisplayProps {
@@ -44,103 +45,95 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
     document.body.removeChild(element);
   };
 
+  // Helper to parse numeric values for tax calculation
+  const parseAmount = (val: string | undefined) => {
+    if (!val) return 0;
+    const clean = val.replace(/[^0-9.-]+/g, "");
+    return parseFloat(clean) || 0;
+  };
+
+  const gstSum = parseAmount(data.cgst) + parseAmount(data.sgst);
+
   return (
     <div className="w-full space-y-6">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <FileText className="w-5 h-5 text-primary" />
-          <h2 className="text-xl font-bold font-headline">Extraction Results</h2>
+      <div className="flex items-center justify-between bg-card p-4 rounded-xl border shadow-sm">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-primary/10 rounded-lg">
+            <FileText className="w-5 h-5 text-primary" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold font-headline">Extracted Data</h2>
+            <p className="text-xs text-muted-foreground">Confidence: High (Gemini 1.5 Pro)</p>
+          </div>
         </div>
         <div className="flex gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={downloadJson}
-            className="flex items-center gap-2"
-          >
-            <Download className="w-4 h-4" />
-            Download JSON
+          <Button variant="ghost" size="sm" onClick={downloadJson} className="h-8 text-xs">
+            <Download className="w-3.5 h-3.5 mr-1" />
+            JSON
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={copyAsJson}
-            className="flex items-center gap-2"
-          >
-            {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
-            {copied ? "Copied" : "Copy JSON"}
+          <Button variant="ghost" size="sm" onClick={copyAsJson} className="h-8 text-xs">
+            {copied ? <Check className="w-3.5 h-3.5 mr-1 text-green-500" /> : <Copy className="w-3.5 h-3.5 mr-1" />}
+            {copied ? "Copied" : "Copy"}
           </Button>
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 space-y-0 flex-row items-center gap-2">
-            <Hash className="w-4 h-4 text-accent" />
-            <CardTitle className="text-sm font-medium">Invoice Info</CardTitle>
+        <Card className="shadow-sm border-l-4 border-l-blue-500">
+          <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
+            <Hash className="w-4 h-4 text-muted-foreground" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reference</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Number</p>
-              <p className="text-lg font-bold">{data.invoiceNumber || 'N/A'}</p>
-              {data.poNumber && (
-                <>
-                  <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider mt-2">PO Number</p>
-                  <p className="text-sm font-medium">{data.poNumber}</p>
-                </>
-              )}
-            </div>
+            <p className="text-lg font-bold truncate">{data.invoiceNumber || 'N/A'}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">PO: {data.poNumber || 'NONE'}</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 space-y-0 flex-row items-center gap-2">
-            <Calendar className="w-4 h-4 text-accent" />
-            <CardTitle className="text-sm font-medium">Dates</CardTitle>
+        <Card className="shadow-sm border-l-4 border-l-purple-500">
+          <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
+            <Calendar className="w-4 h-4 text-muted-foreground" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Timeline</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Invoice Date</p>
-              <p className="text-lg font-bold">{data.invoiceDate || 'N/A'}</p>
-            </div>
+            <p className="text-lg font-bold">{data.invoiceDate || 'N/A'}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">ISSUED DATE</p>
           </CardContent>
         </Card>
 
-        <Card className="shadow-sm">
-          <CardHeader className="pb-2 space-y-0 flex-row items-center gap-2">
-            <Calculator className="w-4 h-4 text-accent" />
-            <CardTitle className="text-sm font-medium">Totals</CardTitle>
+        <Card className="shadow-sm border-l-4 border-l-primary bg-primary/5">
+          <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
+            <Calculator className="w-4 h-4 text-primary" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary">Payable</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-1">
-              <p className="text-xs text-muted-foreground uppercase font-bold tracking-wider">Grand Total</p>
-              <p className="text-2xl font-black text-primary">{data.totalAmount || data.netTotal || 'N/A'}</p>
-            </div>
+            <p className="text-xl font-black text-primary">{data.totalAmount || data.netTotal || 'N/A'}</p>
+            <p className="text-[10px] text-primary/70 mt-1 uppercase font-bold">Grand Total</p>
           </CardContent>
         </Card>
       </div>
 
       {data.items && data.items.length > 0 && (
-        <Card className="shadow-sm overflow-hidden">
-          <CardHeader className="bg-muted/30 border-b flex-row items-center gap-2">
+        <Card className="shadow-sm overflow-hidden border-none ring-1 ring-border">
+          <CardHeader className="bg-muted/30 py-3 border-b flex-row items-center gap-2 space-y-0">
             <ShoppingCart className="w-4 h-4 text-primary" />
-            <CardTitle className="text-base font-bold">Line Items</CardTitle>
+            <CardTitle className="text-sm font-bold">Billing Details</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-muted/10">
                 <TableRow>
-                  <TableHead className="pl-6">Description</TableHead>
-                  <TableHead className="w-[100px] text-center">QTY</TableHead>
-                  <TableHead className="w-[150px] text-right pr-6">Amount</TableHead>
+                  <TableHead className="pl-6 h-10 text-xs uppercase font-bold">Item Description</TableHead>
+                  <TableHead className="w-[80px] text-center h-10 text-xs uppercase font-bold">Qty</TableHead>
+                  <TableHead className="w-[120px] text-right pr-6 h-10 text-xs uppercase font-bold">Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.items.map((item, idx) => (
-                  <TableRow key={idx}>
-                    <TableCell className="pl-6 font-medium">{item.description}</TableCell>
-                    <TableCell className="text-center">{item.quantity}</TableCell>
-                    <TableCell className="text-right pr-6">{item.amount}</TableCell>
+                  <TableRow key={idx} className="hover:bg-accent/5">
+                    <TableCell className="pl-6 py-3 font-medium text-sm">{item.description}</TableCell>
+                    <TableCell className="text-center py-3 text-sm">{item.quantity}</TableCell>
+                    <TableCell className="text-right pr-6 py-3 font-bold text-sm">{item.amount}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -149,45 +142,76 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
         </Card>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3 border-b">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Tax Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-3">
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">Sub Total</span>
-              <span className="font-semibold">{data.subTotal || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">CGST</span>
-              <span className="font-semibold">{data.cgst || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">SGST</span>
-              <span className="font-semibold">{data.sgst || 'N/A'}</span>
-            </div>
-            <div className="flex justify-between items-center text-sm">
-              <span className="text-muted-foreground">IGST</span>
-              <span className="font-semibold">{data.igst || 'N/A'}</span>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
+        <div className="md:col-span-7">
+          <Card className="shadow-sm h-full">
+            <CardHeader className="pb-3 border-b py-4">
+              <CardTitle className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                <ArrowUpRight className="w-3 h-3" />
+                Tax Breakdown
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="pt-6 space-y-4">
+              <div className="flex justify-between items-center text-sm font-medium">
+                <span className="text-muted-foreground">Sub Total</span>
+                <span>{data.subTotal || 'N/A'}</span>
+              </div>
+              
+              <div className="space-y-3 p-4 bg-muted/30 rounded-lg">
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">CGST</span>
+                  <span className="font-bold">{data.cgst || 'N/A'}</span>
+                </div>
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">SGST</span>
+                  <span className="font-bold">{data.sgst || 'N/A'}</span>
+                </div>
+                
+                {gstSum > 0 && (
+                  <div className="pt-2 border-t flex justify-between items-center text-xs font-black text-primary uppercase tracking-tighter">
+                    <span>GST Subtotal</span>
+                    <span>{gstSum.toFixed(2)}</span>
+                  </div>
+                )}
 
-        <Card className="shadow-sm border-primary/20 bg-primary/5">
-          <CardHeader className="pb-3 border-b border-primary/10">
-            <CardTitle className="text-sm font-bold uppercase tracking-widest text-primary">Summary</CardTitle>
-          </CardHeader>
-          <CardContent className="pt-4 space-y-4">
-             <div className="flex justify-between items-baseline">
-              <span className="text-muted-foreground text-sm font-medium">Total Payable</span>
-              <span className="text-3xl font-black text-primary">{data.netTotal || data.totalAmount || 'N/A'}</span>
+                <Separator className="bg-border/50" />
+                
+                <div className="flex justify-between items-center text-sm">
+                  <span className="text-muted-foreground">IGST</span>
+                  <span className="font-bold">{data.igst || 'N/A'}</span>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="md:col-span-5">
+          <Card className="shadow-md border-primary/20 bg-primary/5 h-full relative overflow-hidden">
+            <div className="absolute top-0 right-0 p-4 opacity-10">
+              <Calculator className="w-24 h-24" />
             </div>
-            <p className="text-xs text-muted-foreground italic">
-              Values extracted using Gemini 1.5 Pro multimodal processing.
-            </p>
-          </CardContent>
-        </Card>
+            <CardHeader className="pb-3 border-b border-primary/10 py-4">
+              <CardTitle className="text-xs font-black uppercase tracking-widest text-primary">Summary</CardTitle>
+            </CardHeader>
+            <CardContent className="pt-8 flex flex-col justify-between h-[calc(100%-60px)]">
+               <div className="space-y-2">
+                <span className="text-muted-foreground text-xs font-black uppercase tracking-widest">Total Payable</span>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-4xl font-black text-primary tracking-tighter">
+                    {data.netTotal || data.totalAmount || 'N/A'}
+                  </span>
+                </div>
+              </div>
+              
+              <div className="mt-8 p-4 bg-white/50 rounded-lg border border-primary/10">
+                <p className="text-[10px] text-muted-foreground leading-relaxed italic">
+                  * All amounts are extracted directly from document scans using visual reasoning. 
+                  Please verify critical totals before processing payments.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );
