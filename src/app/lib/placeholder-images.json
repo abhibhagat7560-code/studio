@@ -1,0 +1,10 @@
+{
+  "placeholderImages": [
+    {
+      "id": "hero-bg",
+      "description": "Abstract technological background",
+      "imageUrl": "https://picsum.photos/seed/ai-studio/1200/600",
+      "imageHint": "AI technology"
+    }
+  ]
+}
