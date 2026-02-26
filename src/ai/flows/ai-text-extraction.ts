@@ -24,8 +24,9 @@ const InvoiceItemSchema = z.object({
 
 const AiTextExtractionOutputSchema = z.object({
   invoiceNumber: z.string().optional().describe("The Invoice No found on the document."),
-  invoiceDate: z.string().optional().describe("The Invoice Date (provide in standard format if possible, e.g., DD/MM/YYYY or MM/DD/YYYY)."),
   poNumber: z.string().optional().describe("The Purchase Order (PO) Number."),
+  invoiceDateIndian: z.string().optional().describe("The Invoice Date interpreted in Indian format (DD/MM/YYYY)."),
+  invoiceDateUS: z.string().optional().describe("The Invoice Date interpreted in US format (MM/DD/YYYY)."),
   items: z.array(InvoiceItemSchema).optional().describe("A list of all parts or items in the invoice, capturing their description, quantity, and amount."),
   subTotal: z.string().optional().describe("The Sub Total amount."),
   cgst: z.string().optional().describe("CGST amount if applicable."),
@@ -53,7 +54,6 @@ const aiTextExtractionFlow = ai.defineFlow(
 
     const promptParts: Part[] = [];
 
-    // Add each image as a media part
     imageUris.forEach(uri => {
       promptParts.push({
         media: {
@@ -62,12 +62,14 @@ const aiTextExtractionFlow = ai.defineFlow(
       });
     });
 
-    // Add the instruction text part
     promptParts.push({
       text: `You are an expert invoice processing assistant. Analyze the provided images and extract the following invoice data into a structured JSON format:
-      1. Invoice Number (Invoice No)
-      2. Invoice Date (Normalize to a readable string, identifying if it follows Indian or US format if ambiguous)
-      3. PO Number (PO No)
+      1. Invoice Number (Invoice No) - Extract exactly as shown.
+      2. PO Number (PO No) - Extract exactly as shown.
+      3. Invoice Date: Provide two interpretations if the format is numeric (e.g. 01/02/2024):
+         - invoiceDateIndian: DD/MM/YYYY
+         - invoiceDateUS: MM/DD/YYYY
+         If the date is clearly stated with a month name (e.g. Feb 1, 2024), both should reflect the same correct date.
       4. Items/Parts table: Extract every row containing Description, Quantity (or QTY), and Amount.
       5. Sub Total
       6. Taxes: CGST, SGST, IGST (if present)

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Copy, Check, FileText, Download, Hash, Calendar, ShoppingCart, Calculator, ArrowUpRight } from 'lucide-react';
+import { Copy, Check, FileText, Download, Hash, Calendar, ShoppingCart, Calculator, ArrowUpRight, FileDigit } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -45,7 +45,6 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
     document.body.removeChild(element);
   };
 
-  // Helper to parse numeric values for tax calculation
   const parseAmount = (val: string | undefined) => {
     if (!val) return 0;
     const clean = val.replace(/[^0-9.-]+/g, "");
@@ -63,7 +62,7 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
           </div>
           <div>
             <h2 className="text-lg font-bold font-headline">Extracted Data</h2>
-            <p className="text-xs text-muted-foreground">Confidence: High (Gemini 1.5 Pro)</p>
+            <p className="text-xs text-muted-foreground">Dual Date Interpretation & Auto-Split</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -78,26 +77,41 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="shadow-sm border-l-4 border-l-blue-500">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <Hash className="w-4 h-4 text-muted-foreground" />
-            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Reference</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Invoice No</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-lg font-bold truncate">{data.invoiceNumber || 'N/A'}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">PO: {data.poNumber || 'NONE'}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-sm border-l-4 border-l-orange-500">
+          <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
+            <FileDigit className="w-4 h-4 text-muted-foreground" />
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">PO No</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-lg font-bold truncate">{data.poNumber || 'NONE'}</p>
           </CardContent>
         </Card>
 
         <Card className="shadow-sm border-l-4 border-l-purple-500">
           <CardHeader className="pb-2 flex-row items-center gap-2 space-y-0">
             <Calendar className="w-4 h-4 text-muted-foreground" />
-            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Timeline</CardTitle>
+            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Date (Indian/US)</CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-lg font-bold">{data.invoiceDate || 'N/A'}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">ISSUED DATE</p>
+          <CardContent className="space-y-1">
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-muted-foreground">IN:</span>
+              <span className="font-bold">{data.invoiceDateIndian || 'N/A'}</span>
+            </div>
+            <div className="flex justify-between items-center text-xs">
+              <span className="text-muted-foreground">US:</span>
+              <span className="font-bold">{data.invoiceDateUS || 'N/A'}</span>
+            </div>
           </CardContent>
         </Card>
 
@@ -108,7 +122,6 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
           </CardHeader>
           <CardContent>
             <p className="text-xl font-black text-primary">{data.totalAmount || data.netTotal || 'N/A'}</p>
-            <p className="text-[10px] text-primary/70 mt-1 uppercase font-bold">Grand Total</p>
           </CardContent>
         </Card>
       </div>
@@ -167,12 +180,10 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
                   <span className="font-bold">{data.sgst || 'N/A'}</span>
                 </div>
                 
-                {gstSum > 0 && (
-                  <div className="pt-2 border-t flex justify-between items-center text-xs font-black text-primary uppercase tracking-tighter">
-                    <span>GST Subtotal</span>
-                    <span>{gstSum.toFixed(2)}</span>
-                  </div>
-                )}
+                <div className="pt-2 border-t flex justify-between items-center text-xs font-black text-primary uppercase tracking-tighter">
+                  <span>GST Total (CGST + SGST)</span>
+                  <span>{gstSum > 0 ? gstSum.toFixed(2) : (data.cgst || data.sgst ? 'Extracted' : 'N/A')}</span>
+                </div>
 
                 <Separator className="bg-border/50" />
                 
@@ -205,8 +216,7 @@ export function ResultDisplay({ data }: ResultDisplayProps) {
               
               <div className="mt-8 p-4 bg-white/50 rounded-lg border border-primary/10">
                 <p className="text-[10px] text-muted-foreground leading-relaxed italic">
-                  * All amounts are extracted directly from document scans using visual reasoning. 
-                  Please verify critical totals before processing payments.
+                  * Dates are provided in both Indian (DD/MM/YYYY) and US (MM/DD/YYYY) formats to handle ambiguous source documents.
                 </p>
               </div>
             </CardContent>
