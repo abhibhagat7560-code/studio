@@ -6,7 +6,7 @@ import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
 import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { Loader2, Sparkles, BrainCircuit, ShieldCheck, ImageIcon, Trash2, FileSpreadsheet, Zap } from 'lucide-react';
+import { Loader2, Sparkles, BrainCircuit, ImageIcon, Trash2, FileSpreadsheet, Zap, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent } from '@/components/ui/card';
@@ -54,8 +54,9 @@ export default function Home() {
         setStatusMessage('Reading spreadsheet...');
         const file = spreadsheetFiles[0];
         const data = await file.arrayBuffer();
-        const workbook = XLSX.read(data);
+        const workbook = XLSX.read(data, { cellDates: true });
         const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        // raw: false ensures we get the formatted strings (dates, etc)
         const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
         setSheetData(jsonData);
         setSheetFileName(file.name);
@@ -81,7 +82,6 @@ export default function Home() {
         setPreviews(allImageUris);
         setStatusMessage('AI Extraction in progress...');
         
-        // Reverted to AI Extraction for high accuracy
         const result = await aiTextExtraction(allImageUris);
         setExtractedData(result);
         
@@ -91,14 +91,16 @@ export default function Home() {
         });
       }
     } catch (error: any) {
-      console.error(error);
-      const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
+      console.error("Extraction Error:", error);
+      const errorMessage = error.message || "";
+      const isQuotaError = errorMessage.includes('429') || errorMessage.includes('RESOURCE_EXHAUSTED') || errorMessage.includes('quota');
+      
       toast({
         variant: "destructive",
-        title: isQuotaError ? "Quota Limit Reached" : "Extraction Failed",
+        title: isQuotaError ? "AI Quota Limit Reached" : "Extraction Failed",
         description: isQuotaError 
-          ? "The AI free tier is busy. Please wait a minute and try again." 
-          : (error.message || "An unexpected error occurred during processing."),
+          ? "The AI services (Gemini & OpenAI) are currently hitting rate limits. Please check your API credits or wait a minute." 
+          : (errorMessage || "An unexpected error occurred during processing."),
       });
     } finally {
       setIsProcessing(false);
@@ -113,11 +115,12 @@ export default function Home() {
 
       sheetData.forEach((row: any[]) => {
         if (Array.isArray(row) && row.length > 3) {
+          // Column D is index 3
           const cellD = row[3]?.toString().trim().toLowerCase();
           if (cellD && (cellD === invNum || cellD.includes(invNum) || invNum.includes(cellD))) {
             matches.push({
-              receiptNumber: row[2]?.toString() || 'N/A',
-              date: row[4]?.toString() || 'N/A'
+              receiptNumber: row[2]?.toString() || 'N/A', // Column C
+              date: row[4]?.toString() || 'N/A' // Column E
             });
           }
         }
@@ -147,7 +150,7 @@ export default function Home() {
             </h1>
             <p className="text-muted-foreground font-medium flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-500" />
-              Advanced Document Intelligence powered by Gemini
+              Advanced Document Intelligence powered by Gemini & GPT-4o
             </p>
           </div>
           <div className="flex gap-4">
@@ -210,7 +213,7 @@ export default function Home() {
               <BrainCircuit className="h-4 w-4 text-primary" />
               <AlertTitle className="font-bold text-primary text-xs">Spreadsheet Logic</AlertTitle>
               <AlertDescription className="text-[10px] leading-relaxed">
-                Automatically matches <strong>Invoice Number</strong> in Column D. Displays <strong>Receipt No</strong> (Col C) and <strong>Date</strong> (Col E).
+                Matches <strong>Invoice No</strong> in Column D. Displays <strong>Receipt No</strong> (Col C) and <strong>Date</strong> (Col E).
               </AlertDescription>
             </Alert>
           </div>
@@ -225,7 +228,7 @@ export default function Home() {
                   <div className="space-y-2">
                     <h3 className="text-xl font-bold">AI is Analyzing...</h3>
                     <p className="text-muted-foreground font-medium animate-pulse">{statusMessage}</p>
-                    <p className="text-[10px] text-muted-foreground mt-2">Extracting structured data from your document</p>
+                    <p className="text-[10px] text-muted-foreground mt-2">Connecting to Gemini & OpenAI for extraction</p>
                   </div>
                 </CardContent>
               </Card>
@@ -242,7 +245,7 @@ export default function Home() {
                   <div className="space-y-1">
                     <h3 className="text-lg font-bold">Ready for Analysis</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                      Upload an invoice image or PDF to start the AI extraction process.
+                      Upload an invoice image or PDF. We'll automatically try multiple AI models to get your data.
                     </p>
                   </div>
                 </CardContent>
@@ -252,7 +255,7 @@ export default function Home() {
         </div>
         
         <footer className="pt-8 text-center text-xs text-muted-foreground border-t">
-          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Powered by Google Gemini Intelligence.</p>
+          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Intelligent Multi-Model Document Processing.</p>
         </footer>
       </div>
     </main>

@@ -85,8 +85,8 @@ const aiTextExtractionFlow = ai.defineFlow(
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
-        // Use Gemini by default for the first few attempts
-        // Switch to OpenAI GPT-4o on the last attempt if Gemini is exhausted
+        // Attempt 0 & 1: Use Gemini (ai.defaultModel)
+        // Attempt 2: Switch to OpenAI GPT-4o if Gemini fails
         const modelToUse = (attempt === maxRetries) ? 'openai/gpt-4o' : ai.defaultModel;
 
         const response = await ai.generate({
@@ -104,14 +104,19 @@ const aiTextExtractionFlow = ai.defineFlow(
         return response.output;
       } catch (error: any) {
         lastError = error;
-        const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
+        const errorMessage = error.message || "";
+        const isQuotaError = errorMessage.includes('429') || errorMessage.includes('RESOURCE_EXHAUSTED');
         
         if (isQuotaError && attempt < maxRetries) {
-          // If it's the second-to-last attempt, we can try a short wait
-          // If it's the very last attempt, the loop will move to OpenAI automatically
-          const waitTime = (attempt === 0) ? 2000 : 0; 
-          if (waitTime > 0) await new Promise(resolve => setTimeout(resolve, waitTime));
+          // Wait slightly longer on the second attempt to let Gemini cooldown
+          const waitTime = (attempt === 0) ? 2000 : 3000; 
+          await new Promise(resolve => setTimeout(resolve, waitTime));
           continue;
+        }
+        
+        // If we reach here, either it's not a quota error or we've run out of retries
+        if (isQuotaError && attempt === maxRetries) {
+          throw new Error("Both Gemini and OpenAI quota limits have been reached. Please check your API billing or wait a few minutes.");
         }
         
         throw error;
