@@ -1,16 +1,17 @@
+
 /**
  * Utility to convert PDF files to images on the client side.
  * This utilizes pdfjs-dist which should be available via a script or imported.
  */
 
 export async function convertPdfToImages(file: File): Promise<string[]> {
-  // We use the pdfjs-dist library. In a real project we'd use npm,
-  // but for the sake of this implementation, we assume the environment is handled.
-  // We'll dynamically import pdfjs-dist if needed or use a CDN version.
-  
   try {
+    // Dynamically import pdfjs-dist
     const pdfjsLib = await import('pdfjs-dist');
+    
     // Set worker source to a CDN for ease of use in this environment
+    // Note: In some environments, you might need to import the worker directly 
+    // or provide a local path, but CDN is a reliable fallback for prototyping.
     pdfjsLib.GlobalWorkerOptions.workerSrc = `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
 
     const arrayBuffer = await file.arrayBuffer();
