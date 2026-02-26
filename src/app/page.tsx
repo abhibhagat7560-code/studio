@@ -4,9 +4,8 @@
 import React, { useState, useEffect } from 'react';
 import { FileUploader } from '@/components/FileUploader';
 import { ResultDisplay } from '@/components/ResultDisplay';
-import { type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
+import { aiTextExtraction, type AiTextExtractionOutput } from '@/ai/flows/ai-text-extraction';
 import { convertPdfToImages, fileToDataUri } from '@/app/lib/pdf-utils';
-import { performLocalOCR } from '@/app/lib/ocr-service';
 import { Loader2, Sparkles, BrainCircuit, ShieldCheck, ImageIcon, Trash2, FileSpreadsheet, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert';
@@ -64,7 +63,7 @@ export default function Home() {
       }
 
       if (imageFiles.length > 0) {
-        setStatusMessage('Starting free OCR engine...');
+        setStatusMessage('Processing documents...');
         const allImageUris: string[] = [];
 
         for (const file of imageFiles) {
@@ -73,29 +72,33 @@ export default function Home() {
             const pdfImages = await convertPdfToImages(file);
             allImageUris.push(...pdfImages);
           } else {
-            setStatusMessage(`Processing image: ${file.name}...`);
+            setStatusMessage(`Preparing image: ${file.name}...`);
             const dataUri = await fileToDataUri(file);
             allImageUris.push(dataUri);
           }
         }
 
         setPreviews(allImageUris);
-        setStatusMessage('Performing Local OCR (No API needed)...');
-        // Switched from Gemini AI to Local Tesseract OCR
-        const result = await performLocalOCR(allImageUris);
+        setStatusMessage('AI Extraction in progress...');
+        
+        // Reverted to AI Extraction for high accuracy
+        const result = await aiTextExtraction(allImageUris);
         setExtractedData(result);
         
         toast({
-          title: "OCR Complete",
-          description: "Text extracted locally in your browser.",
+          title: "Extraction Complete",
+          description: "Data successfully analyzed by AI.",
         });
       }
     } catch (error: any) {
       console.error(error);
+      const isQuotaError = error.message?.includes('429') || error.message?.includes('RESOURCE_EXHAUSTED');
       toast({
         variant: "destructive",
-        title: "OCR Failed",
-        description: error.message || "An unexpected error occurred during processing.",
+        title: isQuotaError ? "Quota Limit Reached" : "Extraction Failed",
+        description: isQuotaError 
+          ? "The AI free tier is busy. Please wait a minute and try again." 
+          : (error.message || "An unexpected error occurred during processing."),
       });
     } finally {
       setIsProcessing(false);
@@ -140,18 +143,14 @@ export default function Home() {
         <header className="flex flex-col md:flex-row items-center justify-between gap-4 border-b pb-6">
           <div className="text-left space-y-1">
             <h1 className="text-3xl md:text-4xl font-black font-headline tracking-tight text-primary">
-              Vishwajeet <span className="text-accent">Free OCR</span>
+              Vishwajeet <span className="text-accent">AI Studio</span>
             </h1>
             <p className="text-muted-foreground font-medium flex items-center gap-2">
               <Zap className="w-4 h-4 text-amber-500" />
-              100% Free Client-Side Processing (No API Limits)
+              Advanced Document Intelligence powered by Gemini
             </p>
           </div>
           <div className="flex gap-4">
-            <div className="hidden md:flex items-center gap-2 px-3 py-1.5 bg-green-500/10 rounded-lg text-xs font-bold text-green-600">
-              <ShieldCheck className="w-4 h-4" />
-              OFFLINE-READY
-            </div>
             {(previews.length > 0 || extractedData || sheetFileName) && (
               <Button variant="outline" size="sm" onClick={handleReset} className="gap-2">
                 <Trash2 className="w-4 h-4" />
@@ -178,7 +177,7 @@ export default function Home() {
                 <div className="p-3 bg-accent/10 border border-accent/20 rounded-lg flex items-center gap-3">
                   <FileSpreadsheet className="w-5 h-5 text-accent" />
                   <div className="min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-accent">Active Reference</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest text-accent">Reference Sheet</p>
                     <p className="text-xs font-bold truncate">{sheetFileName}</p>
                   </div>
                 </div>
@@ -186,7 +185,7 @@ export default function Home() {
 
               {previews.length > 0 && (
                 <div className="space-y-3 pt-4 border-t">
-                  <h3 className="text-xs font-black text-muted-foreground uppercase tracking-widest">Document Pages</h3>
+                  <h3 className="text-xs font-black text-muted-foreground uppercase tracking-widest">Document Preview</h3>
                   <ScrollArea className="h-[400px] rounded-md border bg-muted/20">
                     <div className="p-3 space-y-3">
                       {previews.map((uri, i) => (
@@ -211,7 +210,7 @@ export default function Home() {
               <BrainCircuit className="h-4 w-4 text-primary" />
               <AlertTitle className="font-bold text-primary text-xs">Spreadsheet Logic</AlertTitle>
               <AlertDescription className="text-[10px] leading-relaxed">
-                Matches <strong>Invoice Number</strong> in Column D. Returns <strong>Receipt No</strong> (Col C) and <strong>Date</strong> (Col E).
+                Automatically matches <strong>Invoice Number</strong> in Column D. Displays <strong>Receipt No</strong> (Col C) and <strong>Date</strong> (Col E).
               </AlertDescription>
             </Alert>
           </div>
@@ -224,9 +223,9 @@ export default function Home() {
                     <Loader2 className="w-16 h-16 text-accent animate-spin" />
                   </div>
                   <div className="space-y-2">
-                    <h3 className="text-xl font-bold">Scanning Locally...</h3>
+                    <h3 className="text-xl font-bold">AI is Analyzing...</h3>
                     <p className="text-muted-foreground font-medium animate-pulse">{statusMessage}</p>
-                    <p className="text-[10px] text-muted-foreground mt-2">No internet/API used for text extraction</p>
+                    <p className="text-[10px] text-muted-foreground mt-2">Extracting structured data from your document</p>
                   </div>
                 </CardContent>
               </Card>
@@ -241,9 +240,9 @@ export default function Home() {
                     <Sparkles className="w-10 h-10 text-primary/40" />
                   </div>
                   <div className="space-y-1">
-                    <h3 className="text-lg font-bold">Ready for Free Local OCR</h3>
+                    <h3 className="text-lg font-bold">Ready for Analysis</h3>
                     <p className="text-sm text-muted-foreground max-w-xs mx-auto">
-                      Upload documents to extract text without hitting API limits.
+                      Upload an invoice image or PDF to start the AI extraction process.
                     </p>
                   </div>
                 </CardContent>
@@ -253,7 +252,7 @@ export default function Home() {
         </div>
         
         <footer className="pt-8 text-center text-xs text-muted-foreground border-t">
-          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Powered by Tesseract.js Open Source OCR.</p>
+          <p>© {new Date().getFullYear()} Vishwajeet AI Studio. Powered by Google Gemini Intelligence.</p>
         </footer>
       </div>
     </main>
