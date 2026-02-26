@@ -35,7 +35,14 @@ export default function Home() {
     const spreadsheetFiles: File[] = [];
 
     files.forEach(f => {
-      if (f.type.includes('spreadsheet') || f.type.includes('excel') || f.type.includes('csv') || f.name.endsWith('.xlsx') || f.name.endsWith('.xls') || f.name.endsWith('.csv')) {
+      const isSpreadsheet = f.type.includes('spreadsheet') || 
+                          f.type.includes('excel') || 
+                          f.type.includes('csv') || 
+                          f.name.endsWith('.xlsx') || 
+                          f.name.endsWith('.xls') || 
+                          f.name.endsWith('.csv');
+      
+      if (isSpreadsheet) {
         spreadsheetFiles.push(f);
       } else {
         imageFiles.push(f);
@@ -50,7 +57,8 @@ export default function Home() {
         const data = await file.arrayBuffer();
         const workbook = XLSX.read(data);
         const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        // raw: false ensures we get the formatted strings (like dates) as they appear in Excel
+        const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
         setSheetData(jsonData);
         setSheetFileName(file.name);
         toast({ title: "Sheet Uploaded", description: `Loaded ${file.name}` });
@@ -103,13 +111,15 @@ export default function Home() {
       const matches: SheetMatch[] = [];
 
       sheetData.forEach((row: any[]) => {
-        // Column D is index 3
-        const cellD = row[3]?.toString().trim().toLowerCase();
-        if (cellD && (cellD === invNum || cellD.includes(invNum) || invNum.includes(cellD))) {
-          matches.push({
-            receiptNumber: row[2]?.toString() || 'N/A', // Column C is index 2
-            date: row[4]?.toString() || 'N/A'          // Column E is index 4
-          });
+        // Column D is index 3. We check if the row has data and look at Column D.
+        if (Array.isArray(row) && row.length > 3) {
+          const cellD = row[3]?.toString().trim().toLowerCase();
+          if (cellD && (cellD === invNum || cellD.includes(invNum) || invNum.includes(cellD))) {
+            matches.push({
+              receiptNumber: row[2]?.toString() || 'N/A', // Column C is index 2
+              date: row[4]?.toString() || 'N/A'          // Column E is index 4
+            });
+          }
         }
       });
 
